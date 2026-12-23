@@ -62,19 +62,31 @@ nav button{flex:1;font-size:14px;padding:10px 6px}
 #login button{background:#007567;color:white;padding:13px;border:0}
 #login button:hover{background:#005c52}
 #loginError:empty{display:none}
-#logout{margin-left:auto;padding:6px 12px;font-size:13px}
+#roleBadge{margin-left:auto;border:0}
+#quick{display:flex;flex-wrap:wrap;gap:5px;margin:16px 0}
+#quick button{font-size:13px;padding:8px 11px}
+#quick [aria-pressed=true],.saveReply{background:#007567;color:white;border:0}
+#agency article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:22px;padding:20px 0;border-top:1px solid #dbe5ee}
+#agency .summary{overflow-wrap:anywhere;white-space:pre-wrap}
+#agency p{margin:9px 0}
+#agency .reply{align-content:start;gap:10px}
+.reply select,.reply textarea{padding:8px;font-size:15px}
+.reply .chips{margin:0}
+#saved:not(:empty){padding:10px 14px;background:#def7ed;border-radius:9px;margin-bottom:12px}
+@media(max-width:760px){#agency article{grid-template-columns:minmax(0,1fr);gap:12px}}
+#logout{padding:6px 12px;font-size:13px}
 </style>
 </head>
 <body>
 <div id="gate">
-<form id="login" aria-label="Вход в кабинет КАМа">
+<form id="login" aria-label="Вход на портал">
 <input type="password" id="pass" placeholder="Пароль" aria-label="Пароль" autocomplete="current-password" required autofocus>
 <button id="enter" type="submit">Войти</button>
 <div id="loginError" role="status"></div>
 </form>
 </div>
 <main id="portal" hidden>
-<header>KT&amp;G × OPEN <span>Кабинет КАМа</span><button id="logout" type="button">Выйти</button></header>
+<header>KT&amp;G × OPEN <span class="badge done" id="roleBadge"></span><button id="logout" type="button">Выйти</button></header>
 <h1>Обратная связь по проблемным визитам</h1>
 <aside>
 <div><b>Приём заявок</b>Пн–Пт до 12:00 МСК</div>
@@ -110,13 +122,35 @@ nav button{flex:1;font-size:14px;padding:10px 6px}
 </section>
 <section id="history" hidden>
 <div class="actions"><div id="info" role="status"></div><button id="refresh">↻ Обновить</button></div>
+<div id="quick" hidden role="group" aria-label="Ответы">
+<button data-filter="" aria-pressed="true">Все</button>
+<button data-filter="На проверке" aria-pressed="false">Без ответа</button>
+<button data-filter="Ответ получен" aria-pressed="false">С ответом</button>
+</div>
 <div class="filters">
 <label>Сеть<select id="chain"><option value="">Все сети</option></select></label>
 <label>Статус<select id="state"><option value="">Все статусы</option><option>На проверке</option><option>Ответ получен</option></select></label>
 <label>Поиск<input type="search" id="query" placeholder="Ссылка или комментарий"></label>
 </div>
-<div class="scroll" tabindex="0" aria-label="Список визитов">
-<table><thead><tr><th>Статус</th><th>Дата визита</th><th>Сеть</th><th>Адрес</th><th>Ссылка на визит</th><th>Комментарий клиента</th><th>Комментарий СВ</th><th>На что влияет</th><th>Номер маршрута</th><th>СВ</th><th>Подано (МСК)</th><th>Приём до 12:00 МСК</th></tr></thead>
+<div role="status" id="saved"></div>
+<div id="agency" hidden></div>
+<template id="replyTemplate">
+<article>
+<div class="summary"></div>
+<form class="reply">
+<label class="wide">Комментарий СВ<textarea name="svComment" required rows="2" placeholder="Результат проверки"></textarea></label>
+<div class="chips wide">
+<button type="button">с ошибками согласны</button><button type="button">не согласны</button>
+<button type="button">скорректировано</button><button type="button">передано СВ</button>
+</div>
+<label>На что влияет<select name="impact"><option value="">—</option><option>качество</option><option>покрытие</option><option>фото</option><option>матрица / чек-лист</option><option>не влияет</option><option>другое</option></select></label>
+<label>Отработано <small>· необязательно</small><select name="resolved"><option value="">—</option><option>Да</option><option>Нет</option></select></label>
+<div class="actions wide"><span role="status"></span><button class="saveReply" type="submit">Сохранить</button></div>
+</form>
+</article>
+</template>
+<div id="kamTable" class="scroll" tabindex="0" aria-label="Список визитов">
+<table><thead><tr><th>Статус</th><th>Дата визита</th><th>Сеть</th><th>Адрес</th><th>Ссылка на визит</th><th>Комментарий клиента</th><th>Комментарий СВ</th><th>На что влияет</th><th>Отработано</th><th>Номер маршрута</th><th>СВ</th><th>Подано (МСК)</th><th>Приём до 12:00 МСК</th></tr></thead>
 <tbody id="rows"></tbody></table>
 </div>
 </section>
@@ -145,11 +179,13 @@ document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{
   comment.focus();
 });
 const sessionKey='claims-portal.password';
-let password='', epoch=0;
+const roleKey='claims-portal.role';
+let password='', role='', epoch=0;
 function logout(reason=''){
   ++epoch; ++version;
-  password='';
-  try{sessionStorage.removeItem(sessionKey)}catch{}
+  password=role='';
+  $('agency').replaceChildren(); message('saved',''); $('roleBadge').textContent='';
+  try{sessionStorage.removeItem(sessionKey);sessionStorage.removeItem(roleKey)}catch{}
   $('portal').hidden=true;
   $('gate').hidden=false;
   records=[];
@@ -191,12 +227,20 @@ async function login(secret){
   $('enter').disabled=true;
   message('loginError','Проверяем…');
   try{
-    await request({login:true},secret);
+    const auth=await request({login:true},secret);
+    // Мост до введения ролей разрешал вход только КАМам.
+    role=auth.role || 'kam';
+    const agency=role==='open';
+    $('roleBadge').textContent=agency?'OPEN':'КАМ';
+    $('view').textContent=agency?'Отработка визитов (OPEN)':'Статусы и ОС от OPEN';
+    $('quick').hidden=$('agency').hidden=!agency;
+    $('kamTable').hidden=agency;
     password=secret;
-    try{sessionStorage.setItem(sessionKey,secret)}catch{}
+    try{sessionStorage.setItem(sessionKey,secret);sessionStorage.setItem(roleKey,role)}catch{}
     $('pass').value='';
     $('gate').hidden=true;
     $('portal').hidden=false;
+    tab(agency);
   }catch(err){message('loginError',err.message,true)}
   finally{$('enter').disabled=false}
 }
@@ -222,7 +266,61 @@ form.onsubmit=async e=>{
   finally{for(const el of form.elements) el.disabled=false}
 };
 let records=[], version=0;
+function replyCard(record){
+  const c=record.cells;
+  const card=$('replyTemplate').content.firstElementChild.cloneNode(true);
+  const summary=card.querySelector('.summary');
+  const add=(tag,text,cls='')=>{
+    const el=document.createElement(tag);
+    el.textContent=text; el.className=cls; summary.append(el);
+    return el;
+  };
+  add('span',record.status,'badge'+(record.status==='Ответ получен'?' done':''));
+  add('p',[c[1],c[0]].filter(Boolean).join(' · ')).style.fontWeight='700';
+  if(c[2]) add('p',c[2]);
+  if(valid(c[3])){
+    const a=add('a',c[3]);a.href=c[3];a.target='_blank';a.rel='noopener noreferrer';
+  }else add('p',c[3]);
+  add('p',c[4]);
+  add('small',[c[5]&&'Маршрут '+c[5],c[6]&&'СВ '+c[6],c[9]&&'Подано '+c[9]+' МСК',
+    record.cutoff&&'Приём до '+record.cutoff].filter(Boolean).join(' · '));
+  const editor=card.querySelector('form'), fields=editor.elements;
+  const note=editor.querySelector('[role=status]'), input=fields.svComment;
+  input.value=c[7];
+  if(c[8] && !Array.from(fields.impact.options).some(o=>o.value===c[8]))
+    fields.impact.add(new Option(c[8],c[8]));
+  fields.impact.value=c[8];
+  fields.resolved.value=record.resolved||'';
+  editor.oninput=()=>{input.setCustomValidity('');note.textContent='';message('saved','')};
+  editor.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{
+    input.value=[input.value.trim(),b.textContent].filter(Boolean).join('\n');
+    editor.oninput();input.focus();
+  });
+  editor.onsubmit=async e=>{
+    e.preventDefault();
+    if(role!=='open'||fields.svComment.disabled) return;
+    const svComment=input.value.trim(), impact=fields.impact.value, resolved=fields.resolved.value;
+    if(!svComment){input.setCustomValidity('Введите комментарий');input.reportValidity();return}
+    const current=version;
+    for(const el of fields) el.disabled=true;
+    message('saved','');note.classList.remove('error');note.textContent='Сохраняем…';
+    try{
+      const result=await request({action:'reply',rowNumber:record.rowNumber,visitUrl:c[3],svComment,impact,resolved});
+      if(current!==version) return;
+      if(result.updatedRow!==record.rowNumber) throw Error('Обновите список и проверьте ответ.');
+      c[7]=svComment;c[8]=impact;record.resolved=resolved;record.status='Ответ получен';
+      record.card=null;
+      render();
+      record.card?.querySelector('[role=status]').replaceChildren('Сохранено');
+      message('saved','Ответ сохранён · '+c[1]+' · строка '+record.rowNumber);
+    }catch(err){
+      note.classList.add('error');note.textContent=err.message;
+    }finally{for(const el of fields) el.disabled=false}
+  };
+  return card;
+}
 function render(){
+  for(const b of $('quick').children) b.setAttribute('aria-pressed',String(b.dataset.filter===$('state').value));
   const q=$('query').value.trim().toLowerCase();
   const filtered=records.filter(({cells:c,status})=>
     (!$('chain').value || c[1]===$('chain').value) &&
@@ -230,7 +328,12 @@ function render(){
     [3,4,7].some(i=>c[i].toLowerCase().includes(q)));
   message('info',filtered.length?'Визитов — '+filtered.length+' из '+records.length:'Нет подходящих визитов');
   const fragment=document.createDocumentFragment();
-  for(const {cells:c,status,cutoff} of filtered){
+  if(role==='open'){
+    for(const r of filtered) fragment.append(r.card ||= replyCard(r));
+    $('agency').replaceChildren(fragment);
+    return;
+  }
+  for(const {cells:c,status,cutoff,resolved} of filtered){
     const tr=document.createElement('tr');
     const badge=document.createElement('span');
     badge.className='badge'+(status==='Ответ получен'?' done':'');
@@ -242,6 +345,7 @@ function render(){
         const a=document.createElement('a');
         a.href=c[i]; a.textContent=c[i]; a.target='_blank'; a.rel='noopener noreferrer'; td.append(a);
       } else td.textContent=c[i]||'—';
+      if(i===8) tr.insertCell().textContent=resolved||'—';
     }
     tr.insertCell().textContent=cutoff||'—';
     fragment.append(tr);
@@ -250,13 +354,15 @@ function render(){
 }
 async function loadRows(){
   const id=++version;
+  records=[]; $('agency').replaceChildren(); message('saved','');
   message('info','Загружаем визиты…');
   $('rows').replaceChildren();
-  const controls=document.querySelectorAll('#history input,#history select,#refresh');
+  const controls=document.querySelectorAll('.filters input,.filters select,#quick button,#refresh');
   controls.forEach(x=>x.disabled=true);
   try{
     const data=await request();
     if(id!==version) return;
+    if((data.role||'kam')!==role){logout('Роль изменилась. Войдите снова.');return}
     records=data.rows;
     const previous=$('chain').value;
     const names=[...new Set(records.map(r=>r.cells[1]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
@@ -266,6 +372,7 @@ async function loadRows(){
   }catch(err){if(id===version) message('info',err.message,true)}
   finally{if(id===version) controls.forEach(x=>x.disabled=x.id!=='refresh' && $('info').classList.contains('error'))}
 }
+for(const b of $('quick').children) b.onclick=()=>{$('state').value=b.dataset.filter;render()};
 $('refresh').onclick=loadRows;
 $('chain').onchange=$('state').onchange=$('query').oninput=render;
 function tab(history){
