@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KT&amp;G × OPEN · Обратная связь по визитам</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:#152d48;font:15px/1.45 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:26px auto 60px}
+header,nav,.actions,.chips{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{font-size:19px;font-weight:800}
+header span{border-left:1px solid #bdcbd9;padding-left:12px}
+h1{font-size:clamp(24px,4vw,34px);letter-spacing:-1px;margin:18px 0}
+aside{display:grid;grid-template-columns:1fr 1.55fr 1fr;background:#132f50;color:white;border-radius:16px;padding:20px 6px;gap:12px}
+aside div{padding:0 18px}
+aside div+div{border-left:1px solid #496580}
+aside b{display:block;color:#75e1cd;font-size:12px;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:4px}
+nav{margin:22px 0 14px;gap:4px}
+button,input,textarea,select{font:inherit;color:inherit;border-radius:9px;padding:10px 13px;border:1px solid #c8d4e1;background:white;min-width:0}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:#007567;color:#006555}
+button:disabled{opacity:.55;cursor:wait}
+nav button{background:transparent;border:0;color:#53667b}
+nav [aria-pressed=true],#send{background:#007567;color:white}
+#send{padding:12px 32px;border:0}
+#send:hover{background:#00594f}
+section{background:white;padding:clamp(15px,3vw,28px);border:1px solid #dde5ee;border-radius:16px;box-shadow:0 5px 16px #16334c06}
+form,.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px}
+label{display:block;font-size:14px;font-weight:600}
+input,textarea,select{width:100%;margin-top:6px;font-weight:400;font-size:16px}
+textarea{resize:vertical;display:block}
+:focus-visible{outline:3px solid #51cbb7;outline-offset:1px}
+.wide{grid-column:1/-1}
+small,header span{font-weight:400;color:#566a82;font-size:13px}
+.chips{gap:6px;margin-top:10px}
+.chips button,.badge{border-radius:18px;background:#edf5fb;border:0;padding:6px 11px;color:#24557c;font-size:13px;font-weight:500;text-align:left}
+.chips button:hover,.done{background:#d9f6ed;color:#006251}
+.actions{justify-content:space-between}
+form .actions{border-top:1px solid #e0e7ef;padding-top:16px}
+[role=status]{color:#006856;font-weight:600}
+[role=status].error{color:#a52a22}
+.filters{grid-template-columns:1fr 1fr 1.6fr;margin:18px 0}
+.scroll{overflow:auto;max-height:65vh}
+table{border-spacing:0;text-align:left;font-size:14px;width:100%}
+td,th{padding:12px;vertical-align:top;border-bottom:1px solid #e2eaf1;min-width:120px;white-space:pre-wrap;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:#eaf0f7}
+td:nth-child(5),td:nth-child(6),td:nth-child(7){min-width:215px}
+.badge{white-space:nowrap;display:inline-block}
+a{color:#006990}
+@media(max-width:700px){
+aside,form,.filters{grid-template-columns:1fr}
+aside div+div{border:0}
+aside{font-size:14px}
+nav button{flex:1;font-size:14px;padding:10px 6px}
+#send{width:100%}
+}
+</style>
+</head>
+<body>
+<main>
+<header>KT&amp;G × OPEN <span>Кабинет КАМа</span></header>
+<h1>Обратная связь по проблемным визитам</h1>
+<aside>
+<div><b>Приём заявок</b>Пн–Пт до 12:00 МСК</div>
+<div><b>Перенос</b>После 12:00 МСК в пятницу заявки автоматически переходят на разбор следующей недели.</div>
+<div><b>Ответ OPEN</b>В понедельник</div>
+</aside>
+<nav aria-label="Разделы">
+<button id="create" aria-pressed="true" aria-controls="entry">Подать претензию</button>
+<button id="view" aria-pressed="false" aria-controls="history">Статусы и ОС от OPEN</button>
+</nav>
+<section id="entry">
+<form id="claim">
+<label>Дата визита *<input type="date" name="visitDate" required></label>
+<label>Сеть *<input list="chains" name="network" placeholder="Выберите или введите сеть" required pattern=".*\S.*"></label>
+<datalist id="chains"><option value="Азбука Вкуса"></option><option value="Ароматный Мир"></option><option value="Глобус"></option><option value="Пятёрочка"></option><option value="Перекрёсток"></option><option value="Лента"></option><option value="Магнит"></option></datalist>
+<label class="wide">Адрес<input name="address" placeholder="Город, улица, дом"></label>
+<label class="wide">Ссылки на визиты * <small>· по одной на строку</small>
+<textarea name="visitUrls" rows="3" required placeholder="https://srabotaemsya.ru/visit_feed/12345"></textarea>
+<small id="counter">Визитов к отправке — 0</small></label>
+<div class="wide">
+<label>Комментарий клиента *<textarea name="comment" required rows="3" placeholder="Опишите проблему или выберите подсказку ниже"></textarea></label>
+<div class="chips">
+<button type="button">SKU были в наличии на входе</button>
+<button type="button">Плохое качество фото</button>
+<button type="button">Нет фото всей категории на входе</button>
+<button type="button">Отсутствуют SKU в чек-листе / некорректная матрица</button>
+</div></div>
+<label>Номер маршрута<input name="route"></label>
+<label>СВ<input name="supervisor" placeholder="ФИО супервайзера"></label>
+<div class="wide actions"><small>* Обязательные поля</small><button id="send">Отправить</button></div>
+<div class="wide" role="status" id="result"></div>
+</form>
+</section>
+<section id="history" hidden>
+<div class="actions"><div id="info" role="status"></div><button id="refresh">↻ Обновить</button></div>
+<div class="filters">
+<label>Сеть<select id="chain"><option value="">Все сети</option></select></label>
+<label>Статус<select id="state"><option value="">Все статусы</option><option>На проверке</option><option>Ответ получен</option></select></label>
+<label>Поиск<input type="search" id="query" placeholder="Ссылка или комментарий"></label>
+</div>
+<div class="scroll" tabindex="0" aria-label="Список визитов">
+<table><thead><tr><th>Статус</th><th>Дата визита</th><th>Сеть</th><th>Адрес</th><th>Ссылка на визит</th><th>Комментарий клиента</th><th>Комментарий СВ</th><th>На что влияет</th><th>Номер маршрута</th><th>СВ</th><th>Подано (МСК)</th><th>Приём до 12:00 МСК</th></tr></thead>
+<tbody id="rows"></tbody></table>
+</div>
+</section>
+</main>
+<script>
+'use strict';
+const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycby_9_ynQfC3PwLgQkTN7oWuhC3a4_Vkqec1J1gCjQVsa2KQkEP0QC-od-oyev78SPox/exec'; // URL Google Apps Script с окончанием /exec
+const $ = id => document.getElementById(id);
+const form = $('claim'), links = form.elements.visitUrls, comment = form.elements.comment;
+const urls = () => links.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+  .map(x=>x.replace(/^(?=(?:www\.)?srabotaemsya\.ru\/)/i,'https://'));
+const valid = u=>/^https?:\/\/(?:www\.)?srabotaemsya\.ru\/visit_feed\/[^?#\s]\S*$/i.test(u);
+function message(id,str,error=false){
+  $(id).textContent=str;
+  $(id).classList.toggle('error',error);
+}
+function count(){
+  links.setCustomValidity('');
+  $('counter').textContent='Визитов к отправке — '+urls().length;
+}
+links.oninput=count;
+comment.oninput=()=>comment.setCustomValidity('');
+document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{
+  comment.value=[comment.value.trim(),b.textContent].filter(Boolean).join('\n');
+  comment.oninput();
+  comment.focus();
+});
+async function request(body){
+  let data;
+  const embedded = window.google?.script?.run;
+  if(!embedded && !WEB_APP_URL) throw Error('Укажите WEB_APP_URL в index.html по инструкции SETUP_GUIDE.md.');
+  try {
+    if(embedded){
+      data=await new Promise((resolve,reject)=>{
+        const runner=google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+        if(body) runner.submitClaim(body); else runner.listClaims();
+      });
+    }else{
+      const response=await fetch(WEB_APP_URL,body?
+        {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:
+        {cache:'no-store'});
+      if(!response.ok) throw Error();
+      data=await response.json();
+    }
+    if(typeof data?.ok!=='boolean') throw Error();
+  } catch {
+    throw Error(body?'Запись не подтверждена. Проверьте статусы перед повторной отправкой.':'Не удалось загрузить данные. Проверьте URL, доступ и соединение.');
+  }
+  if(!data.ok) throw Error(data.error);
+  return data;
+}
+form.onsubmit=async e=>{
+  e.preventDefault();
+  if($('send').disabled) return;
+  const body=Object.fromEntries(new FormData(form));
+  body.visitUrls=urls();
+  if(!body.visitUrls.length || !body.visitUrls.every(valid)) links.setCustomValidity('Нужны ссылки srabotaemsya.ru/visit_feed/… по одной на строку.');
+  if(!comment.value.trim()) comment.setCustomValidity('Добавьте комментарий.');
+  if(!form.reportValidity()) return;
+  for(const el of form.elements) el.disabled=true;
+  message('result','Отправляем…');
+  try {
+    const r=await request(body);
+    form.reset(); count();
+    message('result','Записано визитов — '+r.count+'. Приём заявок этого цикла до '+r.cutoff+', 12:00 МСК.');
+    if(!$('history').hidden) loadRows();
+  }catch(err){message('result',err.message,true)}
+  finally{for(const el of form.elements) el.disabled=false}
+};
+let records=[], version=0;
+function render(){
+  const q=$('query').value.trim().toLowerCase();
+  const filtered=records.filter(({cells:c,status})=>
+    (!$('chain').value || c[1]===$('chain').value) &&
+    (!$('state').value || status===$('state').value) &&
+    [3,4,7].some(i=>c[i].toLowerCase().includes(q)));
+  message('info',filtered.length?'Визитов — '+filtered.length+' из '+records.length:'Нет подходящих визитов');
+  const fragment=document.createDocumentFragment();
+  for(const {cells:c,status,cutoff} of filtered){
+    const tr=document.createElement('tr');
+    const badge=document.createElement('span');
+    badge.className='badge'+(status==='Ответ получен'?' done':'');
+    badge.textContent=status;
+    tr.insertCell().append(badge);
+    for(const i of [0,1,2,3,4,7,8,5,6,9]){
+      const td=tr.insertCell();
+      if(i===3 && valid(c[i])){
+        const a=document.createElement('a');
+        a.href=c[i]; a.textContent=c[i]; a.target='_blank'; a.rel='noopener noreferrer'; td.append(a);
+      } else td.textContent=c[i]||'—';
+    }
+    tr.insertCell().textContent=cutoff||'—';
+    fragment.append(tr);
+  }
+  $('rows').replaceChildren(fragment);
+}
+async function loadRows(){
+  const id=++version;
+  message('info','Загружаем визиты…');
+  $('rows').replaceChildren();
+  const controls=document.querySelectorAll('#history input,#history select,#refresh');
+  controls.forEach(x=>x.disabled=true);
+  try{
+    const data=await request();
+    if(id!==version) return;
+    records=data.rows;
+    const previous=$('chain').value;
+    const names=[...new Set(records.map(r=>r.cells[1]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+    $('chain').replaceChildren(new Option('Все сети',''),...names.map(n=>new Option(n,n)));
+    if(names.includes(previous)) $('chain').value=previous;
+    render();
+  }catch(err){if(id===version) message('info',err.message,true)}
+  finally{if(id===version) controls.forEach(x=>x.disabled=x.id!=='refresh' && $('info').classList.contains('error'))}
+}
+$('refresh').onclick=loadRows;
+$('chain').onchange=$('state').onchange=$('query').oninput=render;
+function tab(history){
+  $('entry').hidden=history; $('history').hidden=!history;
+  $('create').setAttribute('aria-pressed',String(!history));
+  $('view').setAttribute('aria-pressed',String(history));
+  if(history) loadRows();
+}
+$('create').onclick=()=>tab(false);
+$('view').onclick=()=>tab(true);
+</script>
+</body>
+</html>
