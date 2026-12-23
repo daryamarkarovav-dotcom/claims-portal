@@ -55,11 +55,26 @@ aside{font-size:14px}
 nav button{flex:1;font-size:14px;padding:10px 6px}
 #send{width:100%}
 }
+[hidden]{display:none!important}
+#gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:18px;background:radial-gradient(ellipse at top,#d8eee9,transparent 65%),#edf3fa}
+#login{width:min(356px,100%);grid-template-columns:minmax(0,1fr);padding:28px;gap:14px;background:white;border:1px solid #dae5ed;border-radius:20px;box-shadow:0 20px 56px #14355317}
+#login input{margin:0;padding:13px}
+#login button{background:#007567;color:white;padding:13px;border:0}
+#login button:hover{background:#005c52}
+#loginError:empty{display:none}
+#logout{margin-left:auto;padding:6px 12px;font-size:13px}
 </style>
 </head>
 <body>
-<main>
-<header>KT&amp;G × OPEN <span>Кабинет КАМа</span></header>
+<div id="gate">
+<form id="login" aria-label="Вход в кабинет КАМа">
+<input type="password" id="pass" placeholder="Пароль" aria-label="Пароль" autocomplete="current-password" required autofocus>
+<button id="enter" type="submit">Войти</button>
+<div id="loginError" role="status"></div>
+</form>
+</div>
+<main id="portal" hidden>
+<header>KT&amp;G × OPEN <span>Кабинет КАМа</span><button id="logout" type="button">Выйти</button></header>
 <h1>Обратная связь по проблемным визитам</h1>
 <aside>
 <div><b>Приём заявок</b>Пн–Пт до 12:00 МСК</div>
@@ -129,30 +144,64 @@ document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{
   comment.oninput();
   comment.focus();
 });
-async function request(body){
+const sessionKey='claims-portal.password';
+let password='', epoch=0;
+function logout(reason=''){
+  ++epoch; ++version;
+  password='';
+  try{sessionStorage.removeItem(sessionKey)}catch{}
+  $('portal').hidden=true;
+  $('gate').hidden=false;
+  records=[];
+  $('rows').replaceChildren();
+  $('chain').replaceChildren(new Option('Все сети',''));
+  $('query').value=$('state').value=$('pass').value='';
+  form.reset(); count(); comment.setCustomValidity('');
+  tab(false);
+  message('info',''); message('result','');
+  message('loginError',reason,true);
+  $('pass').focus();
+}
+async function request(body,secret=password){
+  const attempt=epoch;
+  const url=new URL(WEB_APP_URL);
+  if(!body) url.searchParams.set('password',secret);
   let data;
-  const embedded = window.google?.script?.run;
-  if(!embedded && !WEB_APP_URL) throw Error('Укажите WEB_APP_URL в index.html по инструкции SETUP_GUIDE.md.');
-  try {
-    if(embedded){
-      data=await new Promise((resolve,reject)=>{
-        const runner=google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
-        if(body) runner.submitClaim(body); else runner.listClaims();
-      });
-    }else{
-      const response=await fetch(WEB_APP_URL,body?
-        {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:
-        {cache:'no-store'});
-      if(!response.ok) throw Error();
-      data=await response.json();
-    }
+  try{
+    const response=await fetch(url,{cache:'no-store',referrerPolicy:'no-referrer',
+      ...(body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify({...body,password:secret})}:{})});
+    if(!response.ok) throw Error();
+    data=await response.json();
     if(typeof data?.ok!=='boolean') throw Error();
-  } catch {
-    throw Error(body?'Запись не подтверждена. Проверьте статусы перед повторной отправкой.':'Не удалось загрузить данные. Проверьте URL, доступ и соединение.');
+  }catch{
+    throw Error(body && !body.login?'Запись не подтверждена. Проверьте статусы перед повторной отправкой.':'Не удалось связаться с порталом. Повторите попытку.');
   }
+  if(attempt!==epoch) throw Error('Сеанс завершён');
+  if(!data.ok && data.error==='Неверный пароль'){
+    logout(data.error);
+    throw Error(data.error);
+  }
+  // Предыдущая версия моста не проверяла пароль.
+  if(body?.login && data.authenticated!==true) throw Error('Для входа обновите развёртывание Code.gs.');
   if(!data.ok) throw Error(data.error);
   return data;
 }
+async function login(secret){
+  $('enter').disabled=true;
+  message('loginError','Проверяем…');
+  try{
+    await request({login:true},secret);
+    password=secret;
+    try{sessionStorage.setItem(sessionKey,secret)}catch{}
+    $('pass').value='';
+    $('gate').hidden=true;
+    $('portal').hidden=false;
+  }catch(err){message('loginError',err.message,true)}
+  finally{$('enter').disabled=false}
+}
+$('login').onsubmit=e=>{e.preventDefault();if(!$('enter').disabled)login($('pass').value)};
+$('logout').onclick=()=>logout();
 form.onsubmit=async e=>{
   e.preventDefault();
   if($('send').disabled) return;
@@ -162,13 +211,14 @@ form.onsubmit=async e=>{
   if(!comment.value.trim()) comment.setCustomValidity('Добавьте комментарий.');
   if(!form.reportValidity()) return;
   for(const el of form.elements) el.disabled=true;
+  const sending=epoch;
   message('result','Отправляем…');
   try {
     const r=await request(body);
     form.reset(); count();
     message('result','Записано визитов — '+r.count+'. Приём заявок этого цикла до '+r.cutoff+', 12:00 МСК.');
     if(!$('history').hidden) loadRows();
-  }catch(err){message('result',err.message,true)}
+  }catch(err){if(sending===epoch) message('result',err.message,true)}
   finally{for(const el of form.elements) el.disabled=false}
 };
 let records=[], version=0;
@@ -226,6 +276,10 @@ function tab(history){
 }
 $('create').onclick=()=>tab(false);
 $('view').onclick=()=>tab(true);
+try{
+  const saved=sessionStorage.getItem(sessionKey);
+  if(saved) login(saved);
+}catch{}
 </script>
 </body>
 </html>
